@@ -1,0 +1,10 @@
+[
+  {"question": "How do I add a new membership plan?", "should_answer": true, "must_include": []},
+  {"question": "How can I change the logo on my site?", "should_answer": true, "must_include": []},
+  {"question": "How do I set up a payment gateway?", "should_answer": true, "must_include": []},
+  {"question": "Where do I find the list of my members?", "should_answer": true, "must_include": []},
+  {"question": "Can I get a refund on my subscription?", "should_answer": true, "must_include": []},
+  {"question": "What is the weather in Paris today?", "should_answer": false, "must_include": []},
+  {"question": "Who won the football world cup in 2010?", "should_answer": false, "must_include": []},
+  {"question": "What is the price of a competitor's product called ZetaDirectory?", "should_answer": false, "must_include": []}
+]

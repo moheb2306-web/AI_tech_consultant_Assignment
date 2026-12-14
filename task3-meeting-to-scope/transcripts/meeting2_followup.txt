@@ -1,0 +1,10 @@
+Consultant: Hi Priya, thanks for the notes. What changed since last time?
+Priya: We talked to the members. The yearly plan is not needed, monthly only. But we want a free plan too, with a limited listing.
+Consultant: Noted.
+Priya: About search: forget the city part, searching by service is enough for launch.
+Consultant: Fine.
+Priya: And something new: members should get an SMS when a lead arrives, not only an email. We also want an admin report that shows leads per month.
+Consultant: Is the Google login still off?
+Priya: Yes, still later. And the mobile app, definitely not in this project.
+Consultant: Deadline?
+Priya: Same six weeks.

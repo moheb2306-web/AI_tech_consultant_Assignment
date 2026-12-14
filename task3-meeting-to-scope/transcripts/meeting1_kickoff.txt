@@ -1,0 +1,12 @@
+Consultant: Thanks for joining, Priya. Tell me what you want from the new site.
+Priya: We run a directory of local plumbers. Right now members can't really pay online, it's messy. I want members to pick a plan and pay by card.
+Consultant: Monthly or yearly?
+Priya: Monthly, with a cheaper yearly option. Also, the search is bad. Make the search better.
+Consultant: Better how?
+Priya: People search "leaking tap" and nothing shows up. They should find plumbers by service and by city.
+Consultant: Okay. Anything else?
+Priya: I want an email to go out to the member when a new lead comes in. And our logo and colours should match our brand, it's green and white.
+Consultant: Do members need to log in with Google?
+Priya: Nice to have, but not now. Oh, and I want a mobile app. Maybe later.
+Consultant: What is the deadline?
+Priya: Launch in six weeks, before the summer season.

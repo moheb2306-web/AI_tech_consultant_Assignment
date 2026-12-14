@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox Agent</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: .8rem; margin: .8rem 0; }
+  .email { background: #f3f4f6; padding: .5rem; border-radius: 6px; white-space: pre-wrap; font-size: .9rem; }
+  textarea { width: 100%; box-sizing: border-box; margin: .4rem 0; font: inherit; }
+  button { padding: .4rem .9rem; cursor: pointer; margin-right: .4rem; }
+  .tag { font-size: .75rem; background: #e0e7ff; padding: 2px 8px; border-radius: 10px; }
+  .warn { color: #b45309; font-size: .85rem; } .muted { color: #666; font-size: .85rem; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 4px 10px; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Inbox Agent</h1>
+<button onclick="loadSamples()">Load 5 sample emails</button>
+<span class="muted" id="msg"></span>
+
+<h2>Drafts waiting for you</h2><div id="drafts"></div>
+<h2>Auto-sent emails to spot-check</h2><div id="reviews"></div>
+<h2>How the agent is doing</h2><div id="stats"></div>
+
+<script>
+const post = (url, body) => fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : null});
+
+function card(d, label, action) {
+  const div = document.createElement("div"); div.className = "card";
+  div.innerHTML = `<span class="tag"></span> <span class="muted"></span>
+    <div class="email"></div><textarea rows="7"></textarea><div class="warn"></div>
+    <button class="go"></button><button class="bad" style="display:none">Customer complained</button>`;
+  div.querySelector(".tag").textContent = d.category;
+  div.querySelector(".muted").textContent = `confidence ${Math.round(d.confidence * 100)}%`;
+  div.querySelector(".email").textContent = `From: ${d.sender}\nSubject: ${d.email_subject}\n\n${d.email_body}`;
+  div.querySelector("textarea").value = d.body;
+  if (d.needs_human_reason) div.querySelector(".warn").textContent = "Check this: " + d.needs_human_reason;
+  const go = div.querySelector(".go"); go.textContent = label;
+  go.onclick = async () => {
+    const r = await (await post(`/drafts/${d.id}/${action}`, {final_text: div.querySelector("textarea").value})).json();
+    document.getElementById("msg").textContent = `Saved: ${r.outcome}` + (r.new_lesson_version ? ` (learned lesson v${r.new_lesson_version})` : "");
+    refresh();
+  };
+  if (action === "review") {
+    const bad = div.querySelector(".bad"); bad.style.display = "";
+    bad.onclick = async () => { await post(`/drafts/${d.id}/flag`); refresh(); };
+  }
+  return div;
+}
+async function refresh() {
+  for (const [id, url, label, action] of [["drafts", "/drafts", "Send", "send"], ["reviews", "/reviews", "Looks good / save my version", "review"]]) {
+    const box = document.getElementById(id); box.innerHTML = "";
+    const items = await (await fetch(url)).json();
+    if (!items.length) box.textContent = "Nothing here.";
+    items.forEach(d => box.appendChild(card(d, label, action)));
+  }
+  const stats = await (await fetch("/stats")).json();
+  document.getElementById("stats").innerHTML = stats.length
+    ? "<table><tr><th>Category</th><th>Reviewed</th><th>Unchanged</th><th>Avg edit</th><th>Streak</th><th>Auto-send</th><th>Lesson</th></tr>" +
+      stats.map(s => `<tr><td>${s.category}</td><td>${s.reviewed}</td><td>${s.unchanged}</td><td>${s.avg_edit_ratio}</td><td>${s.streak}</td><td>${s.auto_enabled ? "on" : "off"}</td><td>v${s.lesson_version}</td></tr>`).join("") + "</table>"
+    : "No data yet.";
+}
+async function loadSamples() {
+  document.getElementById("msg").textContent = "Reading emails...";
+  const r = await post("/emails/load-samples?limit=5");
+  document.getElementById("msg").textContent = r.ok ? "Done." : "Failed. Is your API key set?";
+  refresh();
+}
+refresh();
+</script>
+</body>
+</html>

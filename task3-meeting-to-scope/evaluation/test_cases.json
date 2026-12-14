@@ -1,0 +1,38 @@
+[
+  {
+    "name": "kickoff",
+    "transcript": "transcripts/meeting1_kickoff.txt",
+    "expect_items": [
+      "payment",
+      "search",
+      "email",
+      "logo|brand|colour"
+    ],
+    "expect_out_of_scope": [
+      "mobile app|google"
+    ],
+    "expect_new": [],
+    "expect_changed": [],
+    "project": "priya"
+  },
+  {
+    "name": "followup",
+    "transcript": "transcripts/meeting2_followup.txt",
+    "expect_items": [
+      "sms",
+      "report"
+    ],
+    "expect_out_of_scope": [
+      "mobile app"
+    ],
+    "expect_new": [
+      "sms",
+      "report"
+    ],
+    "expect_changed": [
+      "payment|plan",
+      "search"
+    ],
+    "project": "priya"
+  }
+]

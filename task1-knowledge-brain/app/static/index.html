@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge Brain</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  #log > div { margin: .6rem 0; padding: .6rem .8rem; border-radius: 8px; background: #f3f4f6; white-space: pre-wrap; }
+  #log .me { background: #dbeafe; }
+  input, textarea { width: 100%; padding: .5rem; box-sizing: border-box; margin: .3rem 0; }
+  button { padding: .5rem 1rem; cursor: pointer; }
+  .src { font-size: .85rem; } .task { border: 1px solid #ddd; padding: .6rem; margin: .5rem 0; border-radius: 8px; }
+  .muted { color: #666; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Ask the Knowledge Brain</h1>
+<p class="muted" id="status"></p>
+<div id="log"></div>
+<input id="q" placeholder="Ask a question about the product..." autofocus>
+<button onclick="ask()">Ask</button>
+
+<h2>Questions waiting for a human expert</h2>
+<div id="tasks"></div>
+
+<script>
+const log = document.getElementById("log");
+function add(text, cls, html) {
+  const d = document.createElement("div"); d.className = cls || "";
+  if (html) d.innerHTML = html; else d.textContent = text;
+  log.appendChild(d);
+}
+async function ask() {
+  const q = document.getElementById("q").value.trim(); if (!q) return;
+  document.getElementById("q").value = ""; add(q, "me"); add("Thinking...");
+  const r = await fetch("/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q})});
+  log.lastChild.remove();
+  if (!r.ok) { add("Something went wrong. Please try again."); return; }
+  const data = await r.json();
+  const esc = s => s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  let html = esc(data.answer);
+  if (data.sources.length) html += "<div class='src'><b>Sources:</b><br>" + data.sources.map(s => `<a href="${s.url}" target="_blank">${esc(s.title)}</a>`).join("<br>") + "</div>";
+  add("", "", html); loadTasks();
+}
+document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
+
+async function loadTasks() {
+  const tasks = await (await fetch("/tasks?status=open")).json();
+  const box = document.getElementById("tasks"); box.innerHTML = "";
+  if (!tasks.length) box.textContent = "Nothing waiting.";
+  tasks.forEach(t => {
+    const d = document.createElement("div"); d.className = "task";
+    d.innerHTML = `<b></b><textarea rows="2" placeholder="Type the correct answer"></textarea><button>Save answer</button>`;
+    d.querySelector("b").textContent = t.question;
+    d.querySelector("button").onclick = async () => {
+      const answer = d.querySelector("textarea").value.trim(); if (!answer) return;
+      await fetch(`/tasks/${t.id}/answer`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({answer})});
+      loadTasks();
+    };
+    box.appendChild(d);
+  });
+}
+async function loadStatus() {
+  const s = await (await fetch("/ingest/status")).json();
+  document.getElementById("status").textContent = `${s.chunks} pieces of knowledge in memory` + (s.sync_running ? " (updating now...)" : "");
+}
+loadTasks(); loadStatus();
+</script>
+</body>
+</html>

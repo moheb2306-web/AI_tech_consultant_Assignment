@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting to Scope</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 1.6rem; }
+  textarea, input, select { width: 100%; box-sizing: border-box; padding: .5rem; margin: .3rem 0; font: inherit; }
+  button { padding: .5rem 1rem; cursor: pointer; margin-right: .4rem; }
+  table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ddd; padding: 6px 8px; font-size: .9rem; text-align: left; vertical-align: top; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: .8rem; margin: .8rem 0; }
+  .tag { font-size: .75rem; padding: 2px 8px; border-radius: 10px; background: #e0e7ff; }
+  .extra { background: #fef3c7; } .muted { color: #666; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Meeting to Scope</h1>
+
+<h2>1. Pick or create a project</h2>
+<select id="project" onchange="loadVersions()"></select>
+<input id="newname" placeholder="New project name">
+<button onclick="createProject()">Create project</button>
+
+<h2>2. Add a meeting transcript</h2>
+<input id="title" placeholder="Meeting title (e.g. Kickoff)">
+<textarea id="transcript" rows="8" placeholder="Paste the transcript here..."></textarea>
+<button onclick="addMeeting()">Create scope, estimate and proposal</button>
+<span class="muted" id="msg"></span>
+
+<h2>3. Review and approve</h2>
+<div id="versions"></div>
+
+<script>
+const api = (url, method, body) => fetch(url, {method: method || "GET", headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : null});
+const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const projectId = () => document.getElementById("project").value;
+
+async function loadProjects() {
+  const list = await (await api("/projects")).json();
+  document.getElementById("project").innerHTML = list.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  loadVersions();
+}
+async function createProject() {
+  const name = document.getElementById("newname").value.trim(); if (!name) return;
+  await api("/projects", "POST", {name}); document.getElementById("newname").value = ""; loadProjects();
+}
+async function addMeeting() {
+  const title = document.getElementById("title").value.trim(), transcript = document.getElementById("transcript").value.trim();
+  if (!projectId() || !title || transcript.length < 20) { document.getElementById("msg").textContent = "Pick a project and fill in title and transcript."; return; }
+  document.getElementById("msg").textContent = "Working... this can take a minute.";
+  const r = await api(`/projects/${projectId()}/meetings`, "POST", {title, transcript});
+  document.getElementById("msg").textContent = r.ok ? "Done." : "Failed. Is your API key set?";
+  loadVersions();
+}
+function hours(tasks, id) { const t = tasks.filter(x => x.item_id === id); return `${t.reduce((a, x) => a + x.hours_low, 0)} - ${t.reduce((a, x) => a + x.hours_high, 0)}`; }
+
+async function loadVersions() {
+  const box = document.getElementById("versions"); box.innerHTML = "";
+  if (!projectId()) return;
+  const versions = await (await api(`/projects/${projectId()}/versions`)).json();
+  if (!versions.length) box.textContent = "No meetings yet.";
+  versions.reverse().forEach(v => {
+    const extra = new Set(v.diff ? v.diff.extra_quote_ids : []);
+    const div = document.createElement("div"); div.className = "card";
+    let html = `<b>Version ${v.number}: ${esc(v.meeting_title)}</b> <span class="tag">${v.status}</span>`;
+    html += `<p>${esc(v.scope.summary)}</p><table><tr><th>Item</th><th>How</th><th>Hours</th></tr>` +
+      v.scope.items.filter(i => i.in_scope).map(i => `<tr class="${extra.has(i.id) ? "extra" : ""}"><td><b>${esc(i.title)}</b>${extra.has(i.id) ? " (EXTRA: quote separately)" : ""}<br>${esc(i.description)}</td>
+        <td>${i.solution === "setting" ? "Existing setting" : i.solution === "custom_code" ? "Custom code" : "Check by hand"}<br><span class="muted">${esc(i.solution_note)}</span></td>
+        <td>${hours(v.estimate.tasks, i.id)}</td></tr>`).join("") + "</table>";
+    if (v.diff) {
+      html += `<h2>What changed since the approved scope</h2><ul>` +
+        v.diff.changed.map(c => `<li>Changed: <b>${esc(c.title)}</b> (${Object.keys(c.changes).join(", ")})</li>`).join("") +
+        v.diff.new.map(i => `<li>New: <b>${esc(i.title)}</b></li>`).join("") +
+        v.diff.removed.map(i => `<li>Removed: <b>${esc(i.title)}</b></li>`).join("") +
+        `</ul><p><b>Extra to quote:</b> ${v.diff.extra_hours_low} - ${v.diff.extra_hours_high} hours</p>`;
+    }
+    if (v.questions && v.questions.length) html += `<h2>Questions to ask the client</h2><ul>${v.questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul>`;
+    html += `<h2>Proposal (you can edit it)</h2><textarea rows="14" id="p${v.id}">${esc(v.proposal)}</textarea>`;
+    if (v.status === "pending_approval") html += `<button onclick="approve(${v.id})">Approve</button><button onclick="reject(${v.id})">Reject</button>`;
+    html += `<button onclick="save(${v.id})">Save text</button>`;
+    div.innerHTML = html; box.appendChild(div);
+  });
+}
+async function save(id) { await api(`/versions/${id}/proposal`, "PUT", {proposal: document.getElementById("p" + id).value}); }
+async function approve(id) { await save(id); await api(`/versions/${id}/approve`, "POST"); loadVersions(); }
+async function reject(id) { await api(`/versions/${id}/reject`, "POST"); loadVersions(); }
+loadProjects();
+</script>
+</body>
+</html>
